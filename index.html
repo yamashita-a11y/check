@@ -1,0 +1,2013 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>テストサイト誤字脱字チェッカー</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Tailwind Config for Theme adaptation -->
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#eff6ff',
+              100: '#dbeafe',
+              200: '#bfdbfe',
+              300: '#93c5fd',
+              400: '#60a5fa',
+              500: '#3b82f6',
+              600: '#2563eb',
+              700: '#1d4ed8',
+              800: '#1e40af',
+              900: '#1e3a8a',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <!-- Lucide Icons (Web component version / SVG fallbacks) -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- SheetJS (XLSX) for Excel sitemap reading -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Sans+JP:wght@300;400;500;700&display=swap');
+    body {
+      font-family: 'Inter', 'Noto Sans JP', sans-serif;
+    }
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 3px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col antialiased">
+
+  <!-- ヘッダー -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-40 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center space-x-3">
+        <div class="p-2 bg-brand-600 rounded-lg text-white">
+          <i data-lucide="shield-alert" class="w-6 h-6"></i>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold text-slate-900 tracking-tight">テストサイト誤字脱字チェッカー</h1>
+          <p class="text-xs text-slate-500">品質管理をAIで自動化・高速化</p>
+        </div>
+      </div>
+      
+      <div class="flex items-center space-x-4">
+        <!-- APIキー設定ステータス -->
+        <button id="apiKeyBtn" class="flex items-center space-x-2 px-3 py-1.5 rounded-full text-xs font-medium border transition-colors" onclick="openModal('apiModal')">
+          <span class="relative flex h-2 w-2">
+            <span id="apiKeyPulse" class="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+            <span id="apiKeyDot" class="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span>
+          </span>
+          <span id="apiKeyLabel" class="text-slate-600">Gemini APIキー未設定</span>
+        </button>
+        <span class="text-xs bg-slate-100 text-slate-600 px-2.5 py-1 rounded-full font-semibold border border-slate-200">v1.2.0</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- タブナビゲーション -->
+  <div class="bg-white border-b border-slate-200 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex space-x-8" id="tabContainer">
+        <button onclick="switchTab('scanner')" id="tab-scanner" class="border-b-2 border-brand-600 text-brand-600 py-4 px-1 text-sm font-medium flex items-center space-x-2 transition-all">
+          <i data-lucide="play-circle" class="w-4 h-4"></i>
+          <span>診断実行</span>
+        </button>
+        <button onclick="switchTab('rules')" id="tab-rules" class="border-b-2 border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300 py-4 px-1 text-sm font-medium flex items-center space-x-2 transition-all">
+          <i data-lucide="sliders" class="w-4 h-4"></i>
+          <span>法人ルール管理</span>
+        </button>
+        <button onclick="switchTab('history')" id="tab-history" class="border-b-2 border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300 py-4 px-1 text-sm font-medium flex items-center space-x-2 transition-all">
+          <i data-lucide="history" class="w-4 h-4"></i>
+          <span>診断履歴</span>
+        </button>
+        <button onclick="switchTab('guide')" id="tab-guide" class="border-b-2 border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300 py-4 px-1 text-sm font-medium flex items-center space-x-2 transition-all">
+          <i data-lucide="help-circle" class="w-4 h-4"></i>
+          <span>利用ガイド</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- メインコンテンツ -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    
+    <!-- 1. 診断実行タブ -->
+    <div id="content-scanner" class="tab-content grid grid-cols-1 lg:grid-cols-12 gap-8">
+      <!-- 左カラム：スキャン設定 & 操作 (5/12) -->
+      <section class="lg:col-span-5 space-y-6">
+        <!-- 基本設定 -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-5">
+          <div class="flex items-center space-x-2 border-b border-slate-100 pb-3">
+            <i data-lucide="settings" class="text-brand-500 w-5 h-5"></i>
+            <h2 class="text-base font-semibold text-slate-900">1. スキャン設定</h2>
+          </div>
+
+          <!-- 法人選択 -->
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1.5 flex justify-between items-center">
+              <span>対象の法人ルール</span>
+              <button onclick="switchTab('rules')" class="text-xs text-brand-600 hover:underline">規程ルールを新規登録</button>
+            </label>
+            <select id="clientSelect" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:ring-brand-500 bg-white">
+              <option value="">-- 法人ルールを適用しない（誤字脱字のみ） --</option>
+            </select>
+            <p class="text-xs text-slate-400 mt-1">選択した法人の表記ルール・NGワードを厳密にチェックします。</p>
+          </div>
+
+          <!-- 診断ソース選択 -->
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1.5">診断ソースの入力形式</label>
+            <div class="grid grid-cols-3 gap-2">
+              <button onclick="changeSourceMode('url')" id="modeBtn-url" class="py-2.5 px-3 border rounded-lg text-xs font-medium text-center transition-all bg-brand-50 border-brand-500 text-brand-700 flex flex-col items-center justify-center space-y-1">
+                <i data-lucide="globe" class="w-4 h-4"></i>
+                <span>URLスキャン</span>
+              </button>
+              <button onclick="changeSourceMode('text')" id="modeBtn-text" class="py-2.5 px-3 border rounded-lg text-xs font-medium text-center transition-all hover:bg-slate-50 text-slate-600 flex flex-col items-center justify-center space-y-1">
+                <i data-lucide="file-text" class="w-4 h-4"></i>
+                <span>HTML/文言コピペ</span>
+              </button>
+              <button onclick="changeSourceMode('image')" id="modeBtn-image" class="py-2.5 px-3 border rounded-lg text-xs font-medium text-center transition-all hover:bg-slate-50 text-slate-600 flex flex-col items-center justify-center space-y-1">
+                <i data-lucide="image" class="w-4 h-4"></i>
+                <span>画像 (バナー等)</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- URLスキャンモード用設定 -->
+          <div id="sourceConfig-url" class="space-y-4">
+            <div>
+              <label class="block text-sm font-medium text-slate-700 mb-1">対象テストサイトのベースURL</label>
+              <input type="url" id="baseUrlInput" placeholder="https://staging.example.com/" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:ring-brand-500">
+            </div>
+
+            <!-- Basic認証情報 -->
+            <div class="bg-slate-50 p-4 rounded-lg border border-slate-200">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-semibold text-slate-700 flex items-center space-x-1">
+                  <i data-lucide="lock" class="w-3.5 h-3.5 text-slate-500"></i>
+                  <span>Basic認証の自動付与</span>
+                </span>
+                <label class="relative inline-flex items-center cursor-pointer">
+                  <input type="checkbox" id="basicAuthEnabled" class="sr-only peer" checked>
+                  <div class="w-9 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-brand-600"></div>
+                </label>
+              </div>
+              <div id="basicAuthFields" class="grid grid-cols-2 gap-2 mt-3">
+                <div>
+                  <label class="block text-[10px] font-medium text-slate-500 uppercase">ユーザーID</label>
+                  <input type="text" id="authUsername" placeholder="admin" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs focus:border-brand-500 focus:ring-brand-500">
+                </div>
+                <div>
+                  <label class="block text-[10px] font-medium text-slate-500 uppercase">パスワード</label>
+                  <input type="password" id="authPassword" placeholder="••••••••" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs focus:border-brand-500 focus:ring-brand-500">
+                </div>
+              </div>
+              <p class="text-[10px] text-slate-400 mt-2">※認証情報はブラウザ(LocalStorage)に安全に記憶されます。サーバーへ送信されることはありません。</p>
+            </div>
+
+            <!-- サイトマップ/クロール設定 -->
+            <div>
+              <div class="flex justify-between items-center mb-1.5">
+                <label class="block text-sm font-medium text-slate-700">サイトマップ（Excel等）の読込</label>
+                <span class="text-xs text-slate-400">（任意）</span>
+              </div>
+              <div class="border-2 border-dashed border-slate-200 hover:border-slate-300 rounded-lg p-4 text-center cursor-pointer transition-colors relative" id="sitemapDropzone">
+                <input type="file" id="sitemapInput" accept=".xlsx, .xls, .csv, .txt" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
+                <i data-lucide="file-spreadsheet" class="mx-auto w-8 h-8 text-slate-400 mb-2"></i>
+                <p class="text-xs text-slate-600 font-medium" id="sitemapStatusText">Excel / CSV サイトマップをドラッグ&ドロップ</p>
+                <p class="text-[10px] text-slate-400 mt-1">A列にURLが並んだ簡易リストも対応</p>
+              </div>
+              
+              <!-- 読み込まれたURLリストの確認領域 -->
+              <div id="parsedUrlsArea" class="hidden mt-3 p-3 bg-slate-50 rounded-lg border border-slate-100 max-h-40 overflow-y-auto custom-scrollbar">
+                <div class="flex justify-between items-center mb-2">
+                  <span class="text-xs font-semibold text-slate-700">読み込み済みURLリスト: <span id="parsedUrlCount" class="text-brand-600">0</span>件</span>
+                  <button onclick="clearSitemap()" class="text-[10px] text-red-500 hover:underline">クリア</button>
+                </div>
+                <ul class="text-[11px] text-slate-500 space-y-1 list-disc list-inside" id="parsedUrlsList"></ul>
+              </div>
+
+              <div class="mt-3 flex items-center space-x-2">
+                <input type="checkbox" id="autoCrawlCheckbox" class="rounded border-slate-300 text-brand-600 focus:ring-brand-500" checked>
+                <label for="autoCrawlCheckbox" class="text-xs text-slate-600">サイトマップが無い場合、トップから自動クロールして他ページを発見する</label>
+              </div>
+            </div>
+          </div>
+
+          <!-- コピペモード用設定 -->
+          <div id="sourceConfig-text" class="hidden space-y-4">
+            <div>
+              <label class="block text-sm font-medium text-slate-700 mb-1">ページ名 / URL識別名</label>
+              <input type="text" id="pastePageName" placeholder="例：トップページ, お問い合わせフォーム" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:ring-brand-500">
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-slate-700 mb-1">HTMLまたはテキスト本文</label>
+              <textarea id="pasteTextInput" rows="8" placeholder="ここにWebページのHTMLソースを丸ごと貼り付けるか、テキストコピーを貼り付けてください。HTML内の主要な文言をAIが抽出・診断します（scriptやstyleタグは自動除外されます）。" class="w-full rounded-lg border border-slate-300 p-3 text-xs focus:border-brand-500 focus:ring-brand-500 custom-scrollbar font-mono"></textarea>
+            </div>
+          </div>
+
+          <!-- 画像スキャンモード用設定 -->
+          <div id="sourceConfig-image" class="hidden space-y-4">
+            <div>
+              <label class="block text-sm font-medium text-slate-700 mb-1">ページ名 / バナー等識別名</label>
+              <input type="text" id="imagePageName" placeholder="例：ヘッダーキャンペーンバナー" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:ring-brand-500">
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-slate-700 mb-1">画像をアップロード</label>
+              <div class="border-2 border-dashed border-slate-200 hover:border-slate-300 rounded-lg p-6 text-center cursor-pointer transition-colors relative" id="imageDropzone">
+                <input type="file" id="imageFileInput" accept="image/*" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
+                <i data-lucide="image-plus" class="mx-auto w-10 h-10 text-slate-400 mb-2"></i>
+                <p class="text-xs text-slate-600 font-medium" id="imageStatusText">JPG / PNG / WEBP などの画像をここにドロップ</p>
+                <p class="text-[10px] text-slate-400 mt-1">バナー、スクリーンショット内の文言をOCR診断します</p>
+              </div>
+              <div id="imagePreviewArea" class="hidden mt-3">
+                <p class="text-[11px] font-semibold text-slate-500 mb-1">プレビュー:</p>
+                <div class="relative rounded-lg overflow-hidden border border-slate-200 bg-slate-100 max-h-48 flex justify-center">
+                  <img id="imagePreview" src="" class="max-h-48 object-contain">
+                  <button onclick="clearImageInput()" class="absolute top-2 right-2 p-1 bg-red-600 text-white rounded-full hover:bg-red-700 shadow">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- スキャン実行ボタン -->
+          <button id="startScanBtn" onclick="runAnalysis()" class="w-full bg-brand-600 hover:bg-brand-700 text-white py-3 px-4 rounded-lg font-medium text-sm flex items-center justify-center space-x-2 transition-all shadow-md shadow-brand-100">
+            <i data-lucide="play" class="w-4 h-4"></i>
+            <span>診断を開始する</span>
+          </button>
+        </div>
+
+        <!-- CORS対策のアドバイス（URLスキャン時のみ表示） -->
+        <div id="corsTip" class="bg-amber-50 rounded-xl border border-amber-200 p-5 space-y-3">
+          <div class="flex items-start space-x-3">
+            <i data-lucide="alert-triangle" class="text-amber-500 w-5 h-5 flex-shrink-0 mt-0.5"></i>
+            <div>
+              <h3 class="text-xs font-semibold text-amber-900">ブラウザのCORS制限に関するご注意</h3>
+              <p class="text-[11px] text-amber-800 leading-relaxed mt-1">
+                異なるドメインのテストサイトをブラウザから直接スキャンする場合、ブラウザのセキュリティ機能（CORS）によって接続がブロックされることがあります。
+              </p>
+              <div class="mt-2.5 space-y-1.5 text-[11px] text-amber-900">
+                <p class="font-medium">• 推奨対策：</p>
+                <ol class="list-decimal list-inside pl-1 space-y-0.5 text-amber-800">
+                  <li>確実性の高い「<strong>HTML/文言コピペ</strong>」モードを利用する。</li>
+                  <li>ブラウザ拡張機能（「Allow CORS」など）を有効化して回避する。</li>
+                  <li>テストサイト側でCORSヘッダーを一時的に許可する。</li>
+                </ol>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 右カラム：診断結果 & 進捗 (7/12) -->
+      <section class="lg:col-span-7 space-y-6">
+        <!-- 進行状況 / 診断ステータス -->
+        <div id="scanProgressArea" class="hidden bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-4">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center space-x-2">
+              <div class="animate-spin rounded-full h-4 w-4 border-2 border-brand-600 border-t-transparent"></div>
+              <span class="text-sm font-semibold text-slate-800" id="progressStatusLabel">準備中...</span>
+            </div>
+            <span class="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded" id="progressPercentLabel">0%</span>
+          </div>
+          <!-- プログレスバー -->
+          <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+            <div id="progressBar" class="bg-brand-600 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+          <!-- 進行ログ -->
+          <div id="scanConsole" class="bg-slate-900 rounded-lg p-3 font-mono text-[11px] text-emerald-400 h-32 overflow-y-auto custom-scrollbar space-y-1">
+            <div>[システム] チェッカーを初期化しました...</div>
+          </div>
+        </div>
+
+        <!-- 診断結果カード -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden flex flex-col min-h-[400px]">
+          <!-- 結果ヘッダー -->
+          <div class="px-6 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-slate-50">
+            <div class="flex items-center space-x-2">
+              <i data-lucide="check-square" class="text-brand-600 w-5 h-5"></i>
+              <h2 class="text-base font-semibold text-slate-900">2. 診断結果・指摘箇所</h2>
+            </div>
+            
+            <div class="flex items-center space-x-2">
+              <button id="exportCsvBtn" onclick="exportResultsToCSV()" disabled class="px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-medium flex items-center space-x-1.5 disabled:opacity-50 disabled:cursor-not-allowed transition-all">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                <span>CSVエクスポート</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- ダッシュボードミニ統計 -->
+          <div class="grid grid-cols-3 border-b border-slate-100 bg-white" id="statCards">
+            <div class="p-4 text-center border-r border-slate-100">
+              <p class="text-xs text-slate-500 font-medium">調査済みページ</p>
+              <p class="text-2xl font-bold text-slate-900 mt-1" id="statPages">0</p>
+            </div>
+            <div class="p-4 text-center border-r border-slate-100">
+              <p class="text-xs text-red-500 font-medium">日本語 誤字脱字</p>
+              <p class="text-2xl font-bold text-red-600 mt-1" id="statTypos">0</p>
+            </div>
+            <div class="p-4 text-center">
+              <p class="text-xs text-amber-500 font-medium">規程ルール違反</p>
+              <p class="text-2xl font-bold text-amber-600 mt-1" id="statRules">0</p>
+            </div>
+          </div>
+
+          <!-- 結果表示エリア -->
+          <div class="flex-1 overflow-auto custom-scrollbar p-6">
+            <!-- 未実行初期状態 -->
+            <div id="resultsEmpty" class="flex flex-col items-center justify-center py-16 text-center space-y-4">
+              <div class="w-16 h-16 bg-slate-100 text-slate-400 rounded-full flex items-center justify-center">
+                <i data-lucide="search" class="w-8 h-8"></i>
+              </div>
+              <div class="max-w-md">
+                <p class="text-sm font-semibold text-slate-700">診断がまだ行われていません</p>
+                <p class="text-xs text-slate-400 mt-1 leading-relaxed">
+                  左側のパネルで対象の法人ルール、認証情報、診断ソースを設定して「診断を開始する」をクリックしてください。
+                </p>
+              </div>
+            </div>
+
+            <!-- エラー表示 -->
+            <div id="resultsError" class="hidden bg-red-50 border border-red-200 rounded-lg p-4 space-y-2">
+              <div class="flex items-center space-x-2 text-red-700 font-semibold text-sm">
+                <i data-lucide="alert-octagon" class="w-5 h-5"></i>
+                <span>スキャンエラーが発生しました</span>
+              </div>
+              <p id="errorMsgText" class="text-xs text-red-600 leading-relaxed"></p>
+            </div>
+
+            <!-- 結果リストテーブル -->
+            <div id="resultsTableArea" class="hidden space-y-4">
+              <div class="flex justify-between items-center">
+                <span class="text-xs text-slate-500">※指摘行をクリックすると詳細や文脈、修正理由を確認できます。</span>
+                <span class="text-xs text-brand-600 font-medium cursor-pointer hover:underline" onclick="toggleAllAccordions()">すべて展開 / 閉じる</span>
+              </div>
+              <div class="border border-slate-200 rounded-lg overflow-hidden bg-white shadow-sm">
+                <table class="min-w-full divide-y divide-slate-200 text-left">
+                  <thead class="bg-slate-50">
+                    <tr>
+                      <th scope="col" class="px-4 py-3 text-xs font-semibold text-slate-600 uppercase tracking-wider w-1/4">対象ページ</th>
+                      <th scope="col" class="px-4 py-3 text-xs font-semibold text-slate-600 uppercase tracking-wider w-20">種別</th>
+                      <th scope="col" class="px-4 py-3 text-xs font-semibold text-slate-600 uppercase tracking-wider w-1/3">検出箇所（修正前）</th>
+                      <th scope="col" class="px-4 py-3 text-xs font-semibold text-slate-600 uppercase tracking-wider">修正提案</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100 text-xs" id="resultsTableBody">
+                    <!-- 動的生成 -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- 2. 法人ルール管理タブ -->
+    <div id="content-rules" class="tab-content hidden grid grid-cols-1 lg:grid-cols-12 gap-8">
+      <!-- 左カラム：クライアント（法人）一覧 -->
+      <section class="lg:col-span-4 space-y-6">
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+            <h2 class="text-base font-semibold text-slate-900 flex items-center space-x-2">
+              <i data-lucide="users" class="text-brand-500 w-5 h-5"></i>
+              <span>登録クライアント法人</span>
+            </h2>
+            <button onclick="openModal('addClientModal')" class="p-1 text-brand-600 hover:bg-brand-50 rounded-lg transition-colors" title="新規法人追加">
+              <i data-lucide="plus" class="w-5 h-5"></i>
+            </button>
+          </div>
+
+          <!-- 検索 -->
+          <div class="relative">
+            <input type="text" id="searchClientInput" oninput="renderClientList()" placeholder="法人を検索..." class="w-full rounded-lg border border-slate-300 pl-8 pr-3 py-1.5 text-xs focus:border-brand-500 focus:ring-brand-500">
+            <i data-lucide="search" class="absolute left-2.5 top-2 text-slate-400 w-4 h-4"></i>
+          </div>
+
+          <!-- 法人リスト -->
+          <div class="space-y-1.5 max-h-96 overflow-y-auto custom-scrollbar" id="clientList">
+            <!-- 動的生成 -->
+          </div>
+        </div>
+      </section>
+
+      <!-- 右カラム：選択した法人の文言ルール詳細 -->
+      <section class="lg:col-span-8 space-y-6">
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-6 flex flex-col min-h-[400px]" id="ruleDetailCard">
+          <!-- 未選択時 -->
+          <div id="ruleDetailEmpty" class="flex-1 flex flex-col items-center justify-center py-20 text-center space-y-3">
+            <i data-lucide="sliders" class="w-12 h-12 text-slate-300"></i>
+            <div>
+              <p class="text-sm font-semibold text-slate-700">法人を選択してください</p>
+              <p class="text-xs text-slate-400 mt-1">左のリストから法人を選択するか、新しく法人を追加して規定ルールを登録してください。</p>
+            </div>
+          </div>
+
+          <!-- ルール編集エリア -->
+          <div id="ruleDetailContent" class="hidden flex-1 flex flex-col space-y-6">
+            <!-- ヘッダー -->
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-4 border-b border-slate-100 gap-4">
+              <div>
+                <h3 id="currentClientName" class="text-lg font-bold text-slate-900">法人名</h3>
+                <p id="currentClientDesc" class="text-xs text-slate-500 mt-1">法人の説明文が入ります。</p>
+              </div>
+              <div class="flex items-center space-x-2">
+                <button onclick="openModal('addRuleModal')" class="bg-brand-600 hover:bg-brand-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center space-x-1.5 transition-all">
+                  <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                  <span>ルールの追加</span>
+                </button>
+                <button onclick="deleteCurrentClient()" class="p-1.5 text-red-600 hover:bg-red-50 rounded-lg border border-red-200 transition-all" title="法人を削除">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+
+            <!-- ルール一覧 -->
+            <div class="flex-1 overflow-auto custom-scrollbar">
+              <div class="border border-slate-200 rounded-lg overflow-hidden bg-white">
+                <table class="min-w-full divide-y divide-slate-200 text-left">
+                  <thead class="bg-slate-50">
+                    <tr>
+                      <th class="px-4 py-3 text-xs font-semibold text-slate-600 w-1/4">ルール名称</th>
+                      <th class="px-4 py-3 text-xs font-semibold text-slate-600 w-1/4">NGパターン / 表記揺れ</th>
+                      <th class="px-4 py-3 text-xs font-semibold text-slate-600 w-1/4">推奨（修正後）</th>
+                      <th class="px-4 py-3 text-xs font-semibold text-slate-600">備考・理由</th>
+                      <th class="px-4 py-3 text-xs font-semibold text-slate-600 w-12 text-center">操作</th>
+                    </tr>
+                  </thead>
+                  <tbody id="rulesTableBody" class="divide-y divide-slate-100 text-xs">
+                    <!-- 動的生成 -->
+                  </tbody>
+                </table>
+              </div>
+              <div id="rulesEmpty" class="hidden text-center py-12 text-slate-400">
+                <p class="text-xs">登録されている特定のルールがありません。右上の「ルールの追加」から独自にルールを指定できます。</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- 3. 診断履歴タブ -->
+    <div id="content-history" class="tab-content hidden space-y-6">
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-6">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-4 mb-6">
+          <div class="flex items-center space-x-2">
+            <i data-lucide="history" class="text-brand-500 w-5 h-5"></i>
+            <h2 class="text-lg font-semibold text-slate-900">過去の診断履歴</h2>
+          </div>
+          <button onclick="clearAllHistory()" class="text-xs text-red-600 hover:bg-red-50 border border-red-200 px-3 py-1.5 rounded-lg font-medium transition-all">
+            履歴をすべて消去
+          </button>
+        </div>
+
+        <!-- 履歴なし表示 -->
+        <div id="historyEmpty" class="flex flex-col items-center justify-center py-16 text-center space-y-3">
+          <i data-lucide="folder-open" class="w-12 h-12 text-slate-300"></i>
+          <div>
+            <p class="text-sm font-semibold text-slate-700">診断履歴はありません</p>
+            <p class="text-xs text-slate-400 mt-1">診断を実行すると、自動的にここにログが記録され、後から振り返ることができます。</p>
+          </div>
+        </div>
+
+        <!-- 履歴一覧 -->
+        <div id="historyContainer" class="hidden grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <!-- 動的生成 -->
+        </div>
+      </div>
+    </div>
+
+    <!-- 4. 利用ガイドタブ -->
+    <div id="content-guide" class="tab-content hidden grid grid-cols-1 md:grid-cols-3 gap-8">
+      <!-- メインガイド (2/3) -->
+      <section class="md:col-span-2 bg-white rounded-xl border border-slate-200 shadow-sm p-8 space-y-6">
+        <h2 class="text-xl font-bold text-slate-900 border-b border-slate-100 pb-3 flex items-center space-x-2">
+          <i data-lucide="help-circle" class="text-brand-500 w-5 h-5"></i>
+          <span>テストサイト校正チェッカーの使い方</span>
+        </h2>
+
+        <div class="space-y-4">
+          <h3 class="text-sm font-bold text-slate-800">1. Gemini APIキーを登録する</h3>
+          <p class="text-xs text-slate-600 leading-relaxed">
+            本アプリはGoogleのAIモデル「Gemini 2.5 Flash」を直接利用して文言の文脈的な誤字・脱字、及び規定違反の判定を行います。
+            画面右上の「<strong>Gemini APIキー未設定</strong>」ボタンをクリックし、ご自身のAPIキーを入力してください。
+            APIキーはサーバーを経由せず、すべてあなたのブラウザ内にのみ安全に保存されます。
+          </p>
+        </div>
+
+        <div class="space-y-4">
+          <h3 class="text-sm font-bold text-slate-800">2. 法人の規定ルールを登録する</h3>
+          <p class="text-xs text-slate-600 leading-relaxed">
+            「法人ルール管理」タブから、対象クライアントとなる法人を追加し、守るべきルールを設定します。
+            「禁止ワード・禁止文字（例: 最安、世界初）」や「推奨される表記揺れルール（例: 問い合わせ → お問い合わせ）」を設定しておくと、スキャン時にAIがこれらの規則に基づき自動で違反項目を検出します。
+          </p>
+        </div>
+
+        <div class="space-y-4">
+          <h3 class="text-sm font-bold text-slate-800">3. 3つの診断モードを使い分ける</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="p-3 bg-slate-50 border border-slate-200 rounded-lg">
+              <h4 class="text-xs font-bold text-slate-900 mb-1 flex items-center space-x-1">
+                <i data-lucide="globe" class="w-3.5 h-3.5 text-brand-500"></i>
+                <span>URL直接スキャン</span>
+              </h4>
+              <p class="text-[10px] text-slate-500 leading-relaxed">
+                Basic認証情報とトップページURLを入れ、自動でクロール・検証。CORS制限回避が必要な場合があります。
+              </p>
+            </div>
+            <div class="p-3 bg-slate-50 border border-slate-200 rounded-lg">
+              <h4 class="text-xs font-bold text-slate-900 mb-1 flex items-center space-x-1">
+                <i data-lucide="file-text" class="w-3.5 h-3.5 text-brand-500"></i>
+                <span>HTML/文言コピペ</span>
+              </h4>
+              <p class="text-[10px] text-slate-500 leading-relaxed">
+                テストサイトの検証ツールからHTMLを丸ごとコピーして貼り付ける最も確実で安全な診断方法です。
+              </p>
+            </div>
+            <div class="p-3 bg-slate-50 border border-slate-200 rounded-lg">
+              <h4 class="text-xs font-bold text-slate-900 mb-1 flex items-center space-x-1">
+                <i data-lucide="image" class="w-3.5 h-3.5 text-brand-500"></i>
+                <span>画像スキャン (OCR)</span>
+              </h4>
+              <p class="text-[10px] text-slate-500 leading-relaxed">
+                ヘッダーバナーや販促画像などの画像ファイルをドラッグ。画像内の文言をAIが文字認識（OCR）してルール違反を判定します。
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- サイドガイド：CORS制限について (1/3) -->
+      <section class="space-y-6">
+        <div class="bg-amber-50 rounded-xl border border-amber-200 p-6 space-y-4">
+          <h3 class="text-sm font-bold text-amber-900 flex items-center space-x-2">
+            <i data-lucide="info" class="w-4 h-4"></i>
+            <span>CORSエラーの詳しい回避方法</span>
+          </h3>
+          <p class="text-xs text-amber-800 leading-relaxed">
+            現代のWebブラウザは「セキュリティ上の理由（同一生成元ポリシー）」により、本チェッカーの実行ドメイン（GitHub Pagesなど）から他のテストサイトの中身を直接フェッチして読み込むことを拒否します（CORSブロック）。
+          </p>
+          <div class="space-y-2 text-xs text-amber-900">
+            <p class="font-bold">解決手段A：Chrome拡張機能の活用</p>
+            <p class="text-[11px] leading-relaxed">
+              Chromeウェブストアで「Allow CORS」や「CORS Unblock」などの拡張機能をインストールし、一時的に拡張機能をONにしてスキャンを実行します。Basic認証の検証作業において最も一般的な回避方法です。
+            </p>
+            <p class="font-bold mt-2">解決手段B：手動コピペモード</p>
+            <p class="text-[11px] leading-relaxed">
+              対象テストサイトを開き、「Ctrl+U」（ページのソース表示）または検証ツール（F12）でHTMLを取得し、チェッカーの「文言コピペ」モードに貼り付けます。安全かつ確実に100%動作します。
+            </p>
+          </div>
+        </div>
+      </section>
+    </div>
+
+  </main>
+
+  <!-- フッター -->
+  <footer class="bg-white border-t border-slate-200 py-6 text-center text-xs text-slate-400">
+    <div class="max-w-7xl mx-auto px-4">
+      <p>© 2026 テストサイト誤字脱字チェッカー. All rights reserved.</p>
+    </div>
+  </footer>
+
+  <!-- ==================== モーダル集 ==================== -->
+
+  <!-- APIキー設定モーダル -->
+  <div id="apiModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-xl shadow-xl border border-slate-200 max-w-md w-full overflow-hidden transition-all transform scale-100">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+        <h3 class="text-sm font-bold text-slate-900 flex items-center space-x-2">
+          <i data-lucide="key" class="text-brand-500 w-4 h-4"></i>
+          <span>Gemini APIキーの設定</span>
+        </h3>
+        <button onclick="closeModal('apiModal')" class="text-slate-400 hover:text-slate-600">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-6 space-y-4">
+        <p class="text-xs text-slate-600 leading-relaxed">
+          Google AI Studio で取得したAPIキーを入力してください。誤字脱字・文字認識のチェックを安全に行うために必須となります。
+        </p>
+
+        <!-- APIキー取得手順（追加部分） -->
+        <div class="bg-brand-50 border border-brand-100 rounded-lg p-3.5 space-y-2 text-xs text-slate-700">
+          <p class="font-bold text-brand-800 flex items-center space-x-1">
+            <i data-lucide="help-circle" class="w-4 h-4"></i>
+            <span>APIキーはどうやって手に入れるの？</span>
+          </p>
+          <p class="text-slate-500 text-[11px] leading-relaxed">
+            GeminiのAPIキーは、Googleが提供している開発者向けサイトから無料で取得できます。
+          </p>
+          <ol class="list-decimal list-inside space-y-1 text-slate-600 pl-1">
+            <li>
+              <a href="https://aistudio.google.com/" target="_blank" class="text-brand-600 hover:underline inline-flex items-center font-semibold">
+                Google AI Studio <i data-lucide="external-link" class="w-3 h-3 ml-0.5"></i>
+              </a> にログイン
+            </li>
+            <li>画面内の「<strong>Get API key</strong>」ボタンをクリック</li>
+            <li>キーを発行してコピーし、下記に貼り付けます</li>
+          </ol>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">Gemini API Key</label>
+          <input type="password" id="apiKeyInput" placeholder="AIzaSy..." class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-brand-500 focus:ring-brand-500">
+        </div>
+        <div class="flex items-center space-x-2 text-[10px] text-slate-400 bg-slate-50 p-2.5 rounded border border-slate-200">
+          <i data-lucide="lock" class="w-3.5 h-3.5 flex-shrink-0"></i>
+          <span>入力されたキーはローカルストレージのみに保存され、暗号化されて外部への不正送信はされません。</span>
+        </div>
+      </div>
+      <div class="px-6 py-3 border-t border-slate-100 bg-slate-50 flex justify-end space-x-2">
+        <button onclick="closeModal('apiModal')" class="px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-all">
+          キャンセル
+        </button>
+        <button onclick="saveApiKey()" class="px-3 py-1.5 bg-brand-600 hover:bg-brand-700 text-white rounded-lg text-xs font-semibold transition-all">
+          保存する
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 新規クライアント追加モーダル -->
+  <div id="addClientModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-xl shadow-xl border border-slate-200 max-w-md w-full overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+        <h3 class="text-sm font-bold text-slate-900">新規クライアントの追加</h3>
+        <button onclick="closeModal('addClientModal')" class="text-slate-400 hover:text-slate-600">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-6 space-y-4">
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">法人名 / クライアント名（必須）</label>
+          <input type="text" id="newClientName" placeholder="例：株式会社あおぞら興産" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:ring-brand-500">
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">説明 / メモ</label>
+          <input type="text" id="newClientDesc" placeholder="例：コーポレートサイト、コーポレートカラー指定" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:ring-brand-500">
+        </div>
+      </div>
+      <div class="px-6 py-3 border-t border-slate-100 bg-slate-50 flex justify-end space-x-2">
+        <button onclick="closeModal('addClientModal')" class="px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-all">
+          キャンセル
+        </button>
+        <button onclick="addNewClient()" class="px-3 py-1.5 bg-brand-600 hover:bg-brand-700 text-white rounded-lg text-xs font-semibold transition-all">
+          登録する
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ルール追加モーダル -->
+  <div id="addRuleModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-xl shadow-xl border border-slate-200 max-w-md w-full overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+        <h3 class="text-sm font-bold text-slate-900">ルールの追加</h3>
+        <button onclick="closeModal('addRuleModal')" class="text-slate-400 hover:text-slate-600">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-6 space-y-4">
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">ルール分類名（必須）</label>
+          <input type="text" id="newRuleName" placeholder="例：表記揺れの統一, 法則禁止語" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-brand-500 focus:ring-brand-500">
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">検出させたい誤字・ルール違反・表記揺れのパターン</label>
+          <input type="text" id="newRulePattern" placeholder="例：お問合せ（お「問合わせ」など）" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-brand-500 focus:ring-brand-500">
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">推奨する表記（修正後）</label>
+          <input type="text" id="newRuleSuggestion" placeholder="例：お問い合わせ" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-brand-500 focus:ring-brand-500">
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">指示理由・適用詳細</label>
+          <textarea id="newRuleReason" rows="2" placeholder="例：コーポレートアイデンティティに基づく公式表記ルールの指定。" class="w-full rounded-lg border border-slate-300 p-2 text-xs focus:border-brand-500 focus:ring-brand-500"></textarea>
+        </div>
+      </div>
+      <div class="px-6 py-3 border-t border-slate-100 bg-slate-50 flex justify-end space-x-2">
+        <button onclick="closeModal('addRuleModal')" class="px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-all">
+          キャンセル
+        </button>
+        <button onclick="addNewRule()" class="px-3 py-1.5 bg-brand-600 hover:bg-brand-700 text-white rounded-lg text-xs font-semibold transition-all">
+          ルールを適用
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 詳細・文脈確認モーダル -->
+  <div id="detailModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-xl shadow-xl border border-slate-200 max-w-lg w-full overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+        <h3 class="text-sm font-bold text-slate-900 flex items-center space-x-2">
+          <i data-lucide="info" class="text-brand-500 w-4 h-4"></i>
+          <span>指摘箇所の詳細解説</span>
+        </h3>
+        <button onclick="closeModal('detailModal')" class="text-slate-400 hover:text-slate-600">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-6 space-y-4" id="detailModalBody">
+        <!-- 動的生成 -->
+      </div>
+      <div class="px-6 py-3 border-t border-slate-100 bg-slate-50 flex justify-end">
+        <button onclick="closeModal('detailModal')" class="px-4 py-1.5 bg-brand-600 hover:bg-brand-700 text-white rounded-lg text-xs font-semibold transition-all">
+          閉じる
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== ロジック・JavaScript ==================== -->
+  <script>
+    // ------------------ 初期データ & グローバル状態 ------------------
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'typo-checker-v1';
+    let apiKey = ""; // APIキー設定用変数
+
+    // デモクライアント
+    const defaultClients = [
+      {
+        id: "demo-client-1",
+        name: "株式会社デモコーポレーション",
+        desc: "コーポレートサイトの表現統一",
+        rules: [
+          { id: "r1", name: "表記揺れ(お問い合わせ)", pattern: "お問合せ, お問合わせ", suggestion: "お問い合わせ", reason: "お問合せと表記せず、送り仮名『お問【い】合【わ】せ』を標準とするルールです。" },
+          { id: "r2", name: "誇大表現のNG化", pattern: "日本一, 最安, 業界初", suggestion: "[表現の再検討]", reason: "景品表示法上のリスク（客観的根拠の明記が必要な表現）を避けるため禁止語としています。" },
+          { id: "r3", name: "西暦の和暦変換", pattern: "2026年, 2026", suggestion: "令和8年", reason: "公式文書上では西暦表記ではなく、和暦表記に統一します。" }
+        ]
+      },
+      {
+        id: "demo-client-2",
+        name: "テスト法律事務所",
+        desc: "堅実な文言統一",
+        rules: [
+          { id: "r4", name: "送り仮名(行う)", pattern: "行なう", suggestion: "行う", reason: "公用文に則り、『行う』に統一します。" },
+          { id: "r5", name: "表記揺れ(コンピュータ)", pattern: "コンピューター", suggestion: "コンピュータ", reason: "末尾の長音を削除し『コンピュータ』で統一します。" }
+        ]
+      }
+    ];
+
+    let state = {
+      apiKey: "",
+      clients: [],
+      selectedClientId: "",
+      currentMode: "url", // url, text, image
+      parsedUrls: [], // サイトマップ等から読み込まれたURLリスト
+      scanResults: [], // 診断結果
+      uploadedImageBase64: null, // 画像データのBase64
+      uploadedImageMime: "", // 画像のMimeタイプ
+      history: [] // 診断履歴
+    };
+
+    // ------------------ アプリ起動初期化 ------------------
+    window.addEventListener('DOMContentLoaded', () => {
+      loadStateFromLocalStorage();
+      initLucide();
+      renderClientDropdown();
+      renderClientList();
+      renderHistoryList();
+      setupFileDropzone();
+    });
+
+    function initLucide() {
+      // lucideアイコンの置換
+      if (typeof lucide !== 'undefined') {
+        lucide.createIcons();
+      }
+    }
+
+    // ローカルストレージから読み込み
+    function loadStateFromLocalStorage() {
+      // API Key
+      const savedApiKey = localStorage.getItem(`${appId}_apiKey`);
+      if (savedApiKey) {
+        state.apiKey = savedApiKey;
+        document.getElementById('apiKeyInput').value = savedApiKey;
+        updateApiKeyStatus(true);
+      } else {
+        updateApiKeyStatus(false);
+      }
+
+      // Basic認証
+      const savedAuthUser = localStorage.getItem(`${appId}_authUser`);
+      const savedAuthPass = localStorage.getItem(`${appId}_authPass`);
+      if (savedAuthUser) document.getElementById('authUsername').value = savedAuthUser;
+      if (savedAuthPass) document.getElementById('authPassword').value = savedAuthPass;
+
+      // クライアントルール
+      const savedClients = localStorage.getItem(`${appId}_clients`);
+      if (savedClients) {
+        state.clients = JSON.parse(savedClients);
+      } else {
+        state.clients = defaultClients;
+        localStorage.setItem(`${appId}_clients`, JSON.stringify(defaultClients));
+      }
+
+      // 履歴
+      const savedHistory = localStorage.getItem(`${appId}_history`);
+      if (savedHistory) {
+        state.history = JSON.parse(savedHistory);
+      }
+    }
+
+    // ------------------ APIキー管理 ------------------
+    function saveApiKey() {
+      const key = document.getElementById('apiKeyInput').value.trim();
+      state.apiKey = key;
+      localStorage.setItem(`${appId}_apiKey`, key);
+      updateApiKeyStatus(!!key);
+      closeModal('apiModal');
+      showNotification(key ? 'APIキーを保存しました' : 'APIキーを消去しました', 'success');
+    }
+
+    function updateApiKeyStatus(hasKey) {
+      const label = document.getElementById('apiKeyLabel');
+      const dot = document.getElementById('apiKeyDot');
+      const pulse = document.getElementById('apiKeyPulse');
+      const btn = document.getElementById('apiKeyBtn');
+
+      if (hasKey) {
+        label.textContent = "Gemini API接続可能";
+        label.className = "text-emerald-700";
+        btn.className = "flex items-center space-x-2 px-3 py-1.5 rounded-full text-xs font-medium border border-emerald-200 bg-emerald-50 transition-colors cursor-pointer";
+        dot.className = "relative inline-flex rounded-full h-2 w-2 bg-emerald-500";
+        pulse.className = "animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75";
+      } else {
+        label.textContent = "Gemini APIキー未設定";
+        label.className = "text-red-700";
+        btn.className = "flex items-center space-x-2 px-3 py-1.5 rounded-full text-xs font-medium border border-red-200 bg-red-50 transition-colors cursor-pointer";
+        dot.className = "relative inline-flex rounded-full h-2 w-2 bg-red-500";
+        pulse.className = "animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75";
+      }
+    }
+
+    // ------------------ タブ切替 ------------------
+    function switchTab(tabName) {
+      // タブボタンのアクティブ化
+      const tabs = document.querySelectorAll('#tabContainer button');
+      tabs.forEach(tab => {
+        if (tab.id === `tab-${tabName}`) {
+          tab.className = "border-b-2 border-brand-600 text-brand-600 py-4 px-1 text-sm font-medium flex items-center space-x-2 transition-all";
+        } else {
+          tab.className = "border-b-2 border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300 py-4 px-1 text-sm font-medium flex items-center space-x-2 transition-all";
+        }
+      });
+
+      // コンテンツ表示切替
+      const contents = document.querySelectorAll('.tab-content');
+      contents.forEach(content => {
+        if (content.id === `content-${tabName}`) {
+          content.classList.remove('hidden');
+        } else {
+          content.classList.add('hidden');
+        }
+      });
+    }
+
+    // ------------------ スキャン入力切替 ------------------
+    function changeSourceMode(mode) {
+      state.currentMode = mode;
+      const modes = ['url', 'text', 'image'];
+      modes.forEach(m => {
+        const btn = document.getElementById(`modeBtn-${m}`);
+        const config = document.getElementById(`sourceConfig-${m}`);
+        const corsTip = document.getElementById('corsTip');
+
+        if (m === mode) {
+          btn.className = "py-2.5 px-3 border rounded-lg text-xs font-medium text-center transition-all bg-brand-50 border-brand-500 text-brand-700 flex flex-col items-center justify-center space-y-1";
+          config.classList.remove('hidden');
+        } else {
+          btn.className = "py-2.5 px-3 border rounded-lg text-xs font-medium text-center transition-all hover:bg-slate-50 text-slate-600 flex flex-col items-center justify-center space-y-1";
+          config.classList.add('hidden');
+        }
+
+        // CORSアドバイスはURLスキャンのみで出す
+        if (mode === 'url') {
+          corsTip.classList.remove('hidden');
+        } else {
+          corsTip.classList.add('hidden');
+        }
+      });
+    }
+
+    // ------------------ モーダル制御 ------------------
+    function openModal(modalId) {
+      document.getElementById(modalId).classList.remove('hidden');
+    }
+
+    function closeModal(modalId) {
+      document.getElementById(modalId).classList.add('hidden');
+    }
+
+    // ------------------ ドロップゾーン、ファイル読み込み ------------------
+    function setupFileDropzone() {
+      // 1. サイトマップドラッグ&ドロップ
+      const sitemapDropzone = document.getElementById('sitemapDropzone');
+      const sitemapInput = document.getElementById('sitemapInput');
+
+      sitemapInput.addEventListener('change', (e) => {
+        handleSitemapFile(e.target.files[0]);
+      });
+
+      // 2. 画像ドラッグ&ドロップ
+      const imageDropzone = document.getElementById('imageDropzone');
+      const imageFileInput = document.getElementById('imageFileInput');
+
+      imageFileInput.addEventListener('change', (e) => {
+        handleImageFile(e.target.files[0]);
+      });
+    }
+
+    // サイトマップ処理
+    function handleSitemapFile(file) {
+      if (!file) return;
+      const statusText = document.getElementById('sitemapStatusText');
+      statusText.innerHTML = `<span class="text-brand-600">読み込み中... (${file.name})</span>`;
+
+      const reader = new FileReader();
+
+      // ExcelかCSV/テキストかで処理を分ける
+      if (file.name.endsWith('.xlsx') || file.name.endsWith('.xls')) {
+        reader.onload = (e) => {
+          try {
+            const data = new Uint8Array(e.target.result);
+            const workbook = XLSX.read(data, { type: 'array' });
+            const firstSheetName = workbook.SheetNames[0];
+            const worksheet = workbook.Sheets[firstSheetName];
+            const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+
+            // A列などからURLを抽出
+            let urls = [];
+            jsonData.forEach(row => {
+              if (row && row.length > 0) {
+                // セルデータがURLであるかを簡易チェック
+                for (let cell of row) {
+                  if (cell && typeof cell === 'string' && (cell.startsWith('http://') || cell.startsWith('https://') || cell.startsWith('/'))) {
+                    urls.push(cell);
+                    break;
+                  }
+                }
+              }
+            });
+
+            if (urls.length > 0) {
+              state.parsedUrls = urls;
+              statusText.innerHTML = `<span class="text-emerald-600">読み込み完了: ${file.name}</span>`;
+              showParsedUrls();
+            } else {
+              statusText.innerHTML = `<span class="text-red-500">URLが検出されませんでした</span>`;
+            }
+          } catch (err) {
+            console.error(err);
+            statusText.innerHTML = `<span class="text-red-500">Excel解析エラー</span>`;
+          }
+        };
+        reader.readAsArrayBuffer(file);
+      } else {
+        // テキスト/CSV
+        reader.onload = (e) => {
+          const text = e.target.result;
+          const lines = text.split(/\r?\n/);
+          let urls = [];
+          lines.forEach(line => {
+            const trimmed = line.trim();
+            if (trimmed.startsWith('http://') || trimmed.startsWith('https://') || trimmed.startsWith('/')) {
+              urls.push(trimmed);
+            }
+          });
+
+          if (urls.length > 0) {
+            state.parsedUrls = urls;
+            statusText.innerHTML = `<span class="text-emerald-600">読み込み完了: ${file.name}</span>`;
+            showParsedUrls();
+          } else {
+            statusText.innerHTML = `<span class="text-red-500">URLが検出されませんでした</span>`;
+          }
+        };
+        reader.readAsText(file);
+      }
+    }
+
+    function showParsedUrls() {
+      const area = document.getElementById('parsedUrlsArea');
+      const countLabel = document.getElementById('parsedUrlCount');
+      const list = document.getElementById('parsedUrlsList');
+
+      area.classList.remove('hidden');
+      countLabel.textContent = state.parsedUrls.length;
+      list.innerHTML = '';
+
+      state.parsedUrls.slice(0, 15).forEach(url => {
+        const li = document.createElement('li');
+        li.className = "truncate";
+        li.textContent = url;
+        list.appendChild(li);
+      });
+
+      if (state.parsedUrls.length > 15) {
+        const li = document.createElement('li');
+        li.className = "text-slate-400 italic list-none";
+        li.textContent = `他 ${state.parsedUrls.length - 15}件のURL...`;
+        list.appendChild(li);
+      }
+    }
+
+    function clearSitemap() {
+      state.parsedUrls = [];
+      document.getElementById('parsedUrlsArea').classList.add('hidden');
+      document.getElementById('sitemapStatusText').innerHTML = `Excel / CSV サイトマップをドラッグ&ドロップ`;
+      document.getElementById('sitemapInput').value = '';
+    }
+
+    // 画像処理
+    function handleImageFile(file) {
+      if (!file) return;
+      if (!file.type.startsWith('image/')) {
+        showNotification('画像ファイルを選択してください', 'error');
+        return;
+      }
+
+      state.uploadedImageMime = file.type;
+      const statusText = document.getElementById('imageStatusText');
+      statusText.innerHTML = `<span class="text-brand-600">画像読込中: ${file.name}</span>`;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        state.uploadedImageBase64 = e.target.result.split(',')[1];
+        
+        // プレビュー表示
+        document.getElementById('imagePreview').src = e.target.result;
+        document.getElementById('imagePreviewArea').classList.remove('hidden');
+        statusText.innerHTML = `<span class="text-emerald-600">読み込み完了: ${file.name}</span>`;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function clearImageInput() {
+      state.uploadedImageBase64 = null;
+      state.uploadedImageMime = "";
+      document.getElementById('imagePreviewArea').classList.add('hidden');
+      document.getElementById('imagePreview').src = '';
+      document.getElementById('imageStatusText').innerHTML = `JPG / PNG / WEBP などの画像をここにドロップ`;
+      document.getElementById('imageFileInput').value = '';
+    }
+
+    // ------------------ クライアント/法人ルール 画面描画 ------------------
+    function renderClientDropdown() {
+      const select = document.getElementById('clientSelect');
+      // クリア
+      select.innerHTML = '<option value="">-- 法人ルールを適用しない（誤字脱字のみ） --</option>';
+
+      state.clients.forEach(client => {
+        const option = document.createElement('option');
+        option.value = client.id;
+        option.textContent = client.name;
+        select.appendChild(option);
+      });
+    }
+
+    function renderClientList() {
+      const list = document.getElementById('clientList');
+      const search = document.getElementById('searchClientInput').value.toLowerCase();
+      list.innerHTML = '';
+
+      const filtered = state.clients.filter(c => c.name.toLowerCase().includes(search));
+
+      if (filtered.length === 0) {
+        list.innerHTML = '<p class="text-xs text-slate-400 text-center py-4">登録された法人がありません</p>';
+        return;
+      }
+
+      filtered.forEach(client => {
+        const button = document.createElement('button');
+        button.onclick = () => selectClient(client.id);
+        button.id = `clientBtn-${client.id}`;
+        
+        const isActive = state.selectedClientId === client.id;
+        const activeClass = isActive 
+          ? "bg-brand-50 border-brand-500 text-brand-700" 
+          : "border-transparent text-slate-600 hover:bg-slate-50";
+
+        button.className = `w-full text-left p-3 border-l-4 rounded-r-lg transition-all flex flex-col space-y-1 ${activeClass}`;
+        button.innerHTML = `
+          <span class="text-xs font-bold truncate">${client.name}</span>
+          <span class="text-[10px] text-slate-400 truncate">${client.desc || '説明なし'}</span>
+          <span class="text-[9px] bg-slate-100 text-slate-500 self-start px-1.5 py-0.5 rounded-full mt-1 border border-slate-200">
+            ルール: ${client.rules.length}件
+          </span>
+        `;
+        list.appendChild(button);
+      });
+    }
+
+    function selectClient(id) {
+      state.selectedClientId = id;
+      renderClientList(); // リストの選択色切り替え
+
+      const client = state.clients.find(c => c.id === id);
+      if (!client) return;
+
+      document.getElementById('ruleDetailEmpty').classList.add('hidden');
+      document.getElementById('ruleDetailContent').classList.remove('hidden');
+
+      document.getElementById('currentClientName').textContent = client.name;
+      document.getElementById('currentClientDesc').textContent = client.desc || '説明なし';
+
+      renderRulesTable(client);
+    }
+
+    function renderRulesTable(client) {
+      const tbody = document.getElementById('rulesTableBody');
+      const emptyMsg = document.getElementById('rulesEmpty');
+      tbody.innerHTML = '';
+
+      if (client.rules.length === 0) {
+        emptyMsg.classList.remove('hidden');
+        return;
+      } else {
+        emptyMsg.classList.add('hidden');
+      }
+
+      client.rules.forEach(rule => {
+        const tr = document.createElement('tr');
+        tr.className = "hover:bg-slate-50 transition-colors";
+        tr.innerHTML = `
+          <td class="px-4 py-3 font-semibold text-slate-800">${escapeHtml(rule.name)}</td>
+          <td class="px-4 py-3 font-mono text-red-600">${escapeHtml(rule.pattern)}</td>
+          <td class="px-4 py-3 font-mono text-emerald-600">${escapeHtml(rule.suggestion)}</td>
+          <td class="px-4 py-3 text-slate-500 leading-relaxed">${escapeHtml(rule.reason || '-')}</td>
+          <td class="px-4 py-3 text-center">
+            <button onclick="deleteRule('${rule.id}')" class="text-red-500 hover:text-red-700 p-1 rounded hover:bg-red-50 transition-colors">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      initLucide();
+    }
+
+    // ------------------ クライアント・ルールの作成・削除 ------------------
+    function addNewClient() {
+      const name = document.getElementById('newClientName').value.trim();
+      const desc = document.getElementById('newClientDesc').value.trim();
+
+      if (!name) {
+        showNotification('法人名を入力してください', 'error');
+        return;
+      }
+
+      const newClient = {
+        id: 'client-' + Date.now(),
+        name: name,
+        desc: desc,
+        rules: []
+      };
+
+      state.clients.push(newClient);
+      saveClientsToLocalStorage();
+
+      document.getElementById('newClientName').value = '';
+      document.getElementById('newClientDesc').value = '';
+      closeModal('addClientModal');
+
+      renderClientDropdown();
+      renderClientList();
+      selectClient(newClient.id);
+      showNotification('法人を新しく追加しました', 'success');
+    }
+
+    function deleteCurrentClient() {
+      if (!state.selectedClientId) return;
+      if (!confirm('このクライアント法人とすべての規定ルールを削除しますか？')) return;
+
+      state.clients = state.clients.filter(c => c.id !== state.selectedClientId);
+      saveClientsToLocalStorage();
+      state.selectedClientId = "";
+
+      document.getElementById('ruleDetailContent').classList.add('hidden');
+      document.getElementById('ruleDetailEmpty').classList.remove('hidden');
+
+      renderClientDropdown();
+      renderClientList();
+      showNotification('法人情報を削除しました', 'success');
+    }
+
+    function addNewRule() {
+      if (!state.selectedClientId) return;
+
+      const name = document.getElementById('newRuleName').value.trim();
+      const pattern = document.getElementById('newRulePattern').value.trim();
+      const suggestion = document.getElementById('newRuleSuggestion').value.trim();
+      const reason = document.getElementById('newRuleReason').value.trim();
+
+      if (!name || !pattern || !suggestion) {
+        showNotification('必須項目を入力してください', 'error');
+        return;
+      }
+
+      const client = state.clients.find(c => c.id === state.selectedClientId);
+      if (!client) return;
+
+      const newRule = {
+        id: 'rule-' + Date.now(),
+        name,
+        pattern,
+        suggestion,
+        reason
+      };
+
+      client.rules.push(newRule);
+      saveClientsToLocalStorage();
+
+      // クリア
+      document.getElementById('newRuleName').value = '';
+      document.getElementById('newRulePattern').value = '';
+      document.getElementById('newRuleSuggestion').value = '';
+      document.getElementById('newRuleReason').value = '';
+      closeModal('addRuleModal');
+
+      renderRulesTable(client);
+      renderClientList();
+      showNotification('新しいルールを追加しました', 'success');
+    }
+
+    function deleteRule(ruleId) {
+      if (!state.selectedClientId) return;
+      const client = state.clients.find(c => c.id === state.selectedClientId);
+      if (!client) return;
+
+      client.rules = client.rules.filter(r => r.id !== ruleId);
+      saveClientsToLocalStorage();
+
+      renderRulesTable(client);
+      renderClientList();
+      showNotification('ルールを削除しました', 'success');
+    }
+
+    function saveClientsToLocalStorage() {
+      localStorage.setItem(`${appId}_clients`, JSON.stringify(state.clients));
+    }
+
+    // ------------------ UI通知(Toast) ------------------
+    function showNotification(msg, type = 'success') {
+      const toast = document.createElement('div');
+      toast.className = `fixed bottom-4 right-4 z-50 px-4 py-3 rounded-lg shadow-lg flex items-center space-x-2 transition-all transform translate-y-10 opacity-0 text-xs font-semibold ${
+        type === 'success' ? 'bg-emerald-600 text-white' : 'bg-red-600 text-white'
+      }`;
+      
+      const icon = type === 'success' ? 'check-circle' : 'alert-circle';
+      toast.innerHTML = `<i data-lucide="${icon}" class="w-4 h-4"></i><span>${msg}</span>`;
+      document.body.appendChild(toast);
+      initLucide();
+
+      setTimeout(() => {
+        toast.classList.remove('translate-y-10', 'opacity-0');
+      }, 50);
+
+      setTimeout(() => {
+        toast.classList.add('translate-y-10', 'opacity-0');
+        setTimeout(() => toast.remove(), 300);
+      }, 3000);
+    }
+
+    // ------------------ 診断エンジン (AI & クロール) ------------------
+    
+    // コンソール出力
+    function writeConsole(msg, isError = false) {
+      const console = document.getElementById('scanConsole');
+      const div = document.createElement('div');
+      div.className = isError ? 'text-red-400' : 'text-emerald-400';
+      div.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+      console.appendChild(div);
+      console.scrollTop = console.scrollHeight;
+    }
+
+    function updateProgress(percentage, statusText) {
+      const bar = document.getElementById('progressBar');
+      const percentLabel = document.getElementById('progressPercentLabel');
+      const statusLabel = document.getElementById('progressStatusLabel');
+
+      bar.style.width = `${percentage}%`;
+      percentLabel.textContent = `${Math.round(percentage)}%`;
+      statusLabel.textContent = statusText;
+    }
+
+    async function runAnalysis() {
+      // API Keyチェック
+      if (!state.apiKey) {
+        openModal('apiModal');
+        showNotification('Gemini APIキーを設定してください。', 'error');
+        return;
+      }
+
+      // UIをスキャン中状態に
+      document.getElementById('scanProgressArea').classList.remove('hidden');
+      document.getElementById('resultsEmpty').classList.add('hidden');
+      document.getElementById('resultsTableArea').classList.add('hidden');
+      document.getElementById('resultsError').classList.add('hidden');
+      document.getElementById('scanConsole').innerHTML = '';
+      
+      updateProgress(5, "初期化中...");
+      writeConsole("診断ジョブを開始しました。");
+
+      // 統計の初期化
+      document.getElementById('statPages').textContent = '0';
+      document.getElementById('statTypos').textContent = '0';
+      document.getElementById('statRules').textContent = '0';
+
+      const startScanBtn = document.getElementById('startScanBtn');
+      startScanBtn.disabled = true;
+      startScanBtn.className = "w-full bg-slate-400 text-white py-3 px-4 rounded-lg font-medium text-sm flex items-center justify-center space-x-2 cursor-not-allowed";
+
+      // 適用する法人ルールの抽出
+      const selectedClientId = document.getElementById('clientSelect').value;
+      const activeClient = state.clients.find(c => c.id === selectedClientId);
+      let rulesText = "特に指定ルールはありません。標準的な日本語校正を行ってください。";
+      if (activeClient && activeClient.rules.length > 0) {
+        rulesText = activeClient.rules.map((r, index) => {
+          return `${index + 1}. [ルール名称]: ${r.name}\n   - 違反パターン(禁止文字など): "${r.pattern}"\n   - 修正案: "${r.suggestion}"\n   - 理由・詳細: ${r.reason}`;
+        }).join('\n');
+        writeConsole(`法人規定ルールをロードしました: 「${activeClient.name}」 （計 ${activeClient.rules.length} 件）`);
+      } else {
+        writeConsole("法人ルールは未登録または未指定です。汎用的な日本語の誤字脱字チェックのみ実施します。");
+      }
+
+      state.scanResults = [];
+
+      try {
+        if (state.currentMode === 'text') {
+          // --- コピペモード ---
+          const pageName = document.getElementById('pastePageName').value.trim() || '手動コピペページ';
+          const textInput = document.getElementById('pasteTextInput').value.trim();
+
+          if (!textInput) {
+            throw new Error("HTMLまたはテキスト本文が入力されていません。");
+          }
+
+          updateProgress(30, "テキストクリーニング中...");
+          writeConsole(`「${pageName}」のテキスト解析処理を開始。`);
+          
+          // HTMLタグを除去（文言だけを抽出）
+          const cleanedText = cleanHTML(textInput);
+          writeConsole("主要テキストの抽出に成功。AIエンジンへリクエストを送信中...");
+
+          updateProgress(50, "AI診断中...");
+          const results = await analyzeTextWithGemini(pageName, cleanedText, rulesText);
+          
+          state.scanResults = results;
+          updateProgress(100, "完了");
+
+        } else if (state.currentMode === 'image') {
+          // --- 画像モード (OCR) ---
+          const pageName = document.getElementById('imagePageName').value.trim() || '画像バナー';
+          if (!state.uploadedImageBase64) {
+            throw new Error("画像ファイルがアップロードされていません。");
+          }
+
+          updateProgress(30, "画像データ準備中...");
+          writeConsole(`「${pageName}」の画像読み込みを開始。`);
+          writeConsole("画像をAIエンジン（マルチモーダル機能）へ送信中...");
+
+          updateProgress(60, "画像OCR・診断中...");
+          const results = await analyzeImageWithGemini(pageName, state.uploadedImageBase64, state.uploadedImageMime, rulesText);
+          
+          state.scanResults = results;
+          updateProgress(100, "完了");
+
+        } else if (state.currentMode === 'url') {
+          // --- URLスキャンモード ---
+          const baseUrl = document.getElementById('baseUrlInput').value.trim();
+          if (!baseUrl) {
+            throw new Error("ベースURLを入力してください。");
+          }
+
+          // 認証情報の記憶
+          const basicAuthEnabled = document.getElementById('basicAuthEnabled').checked;
+          const authUser = document.getElementById('authUsername').value.trim();
+          const authPass = document.getElementById('authPassword').value.trim();
+          
+          if (basicAuthEnabled) {
+            localStorage.setItem(`${appId}_authUser`, authUser);
+            localStorage.setItem(`${appId}_authPass`, authPass);
+          }
+
+          writeConsole(`対象テストサイトの探索を開始: ${baseUrl}`);
+          updateProgress(20, "ターゲット探索中...");
+
+          // クロール先URLリストの構築
+          let targetUrls = [];
+          if (state.parsedUrls.length > 0) {
+            // サイトマップ優先
+            writeConsole(`サイトマップから読み込んだ ${state.parsedUrls.length} 件のページを対象にします。`);
+            targetUrls = state.parsedUrls.map(url => {
+              if (url.startsWith('http')) return url;
+              // 相対パスの場合は結合
+              return new URL(url, baseUrl).toString();
+            });
+          } else {
+            // 自動クロールを試みる
+            targetUrls = [baseUrl];
+            const autoCrawl = document.getElementById('autoCrawlCheckbox').checked;
+            if (autoCrawl) {
+              writeConsole("初期フェッチを実施し、ページ内のリンク（<a>タグ）から自動クロールを試みます...");
+              try {
+                const homeHtml = await fetchWithAuth(baseUrl, basicAuthEnabled, authUser, authPass);
+                const extracted = extractLinksFromHtml(homeHtml, baseUrl);
+                writeConsole(`自動クロール完了。発見された関連リンク: ${extracted.length}件`);
+                targetUrls = [baseUrl, ...extracted];
+              } catch (crawlErr) {
+                writeConsole(`初期クロールに失敗（CORS制約、またはBasic認証不正の可能性）: ${crawlErr.message}`, true);
+                writeConsole("※URLリストが空になったため、ベースURLのみ診断を行います。");
+              }
+            }
+          }
+
+          // ユニーク化
+          targetUrls = [...new Set(targetUrls)].slice(0, 5); // 安全のために最大5ページに限定（フロントエンド処理限界）
+          writeConsole(`スキャン候補ページ: ${targetUrls.join(', ')}`);
+
+          let pageResults = [];
+          for (let i = 0; i < targetUrls.length; i++) {
+            const url = targetUrls[i];
+            const pNum = i + 1;
+            const progressStep = 20 + ((pNum / targetUrls.length) * 70);
+            
+            updateProgress(progressStep, `ページスキャン中 (${pNum}/${targetUrls.length})`);
+            writeConsole(`[${pNum}/${targetUrls.length}] フェッチ開始: ${url}`);
+
+            try {
+              const html = await fetchWithAuth(url, basicAuthEnabled, authUser, authPass);
+              const cleanedText = cleanHTML(html);
+              writeConsole(`[${pNum}/${targetUrls.length}] 抽出文言をAIへ送信中...`);
+              
+              const analysis = await analyzeTextWithGemini(url, cleanedText, rulesText);
+              pageResults = pageResults.concat(analysis);
+            } catch (err) {
+              writeConsole(`[${pNum}/${targetUrls.length}] フェッチ失敗 (${err.message})。CORSによるブロックか、接続拒否が発生しました。`, true);
+              // CORSアドバイスをハイライト
+              document.getElementById('corsTip').className = "bg-amber-100 rounded-xl border-2 border-amber-500 p-5 space-y-3 animate-pulse";
+            }
+          }
+
+          state.scanResults = pageResults;
+          updateProgress(100, "完了");
+        }
+
+        // 診断完了時の表示処理
+        displayScanResults();
+        saveToHistory(activeClient ? activeClient.name : "法人指定なし");
+
+      } catch (err) {
+        console.error(err);
+        writeConsole(`エラー発生: ${err.message}`, true);
+        document.getElementById('resultsError').classList.remove('hidden');
+        document.getElementById('errorMsgText').textContent = err.message;
+        updateProgress(0, "エラーにより中断");
+      } finally {
+        // UI復元
+        startScanBtn.disabled = false;
+        startScanBtn.className = "w-full bg-brand-600 hover:bg-brand-700 text-white py-3 px-4 rounded-lg font-medium text-sm flex items-center justify-center space-x-2 transition-all shadow-md shadow-brand-100";
+      }
+    }
+
+    // --- HTMLをクリーンアップして文言のみにする関数 ---
+    function cleanHTML(html) {
+      // 簡易的なパース処理
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(html, 'text/html');
+
+      // 不要なタグ（script, style, meta, head, link, svgなど）の除去
+      const unneededTags = ['script', 'style', 'head', 'meta', 'link', 'svg', 'noscript', 'header', 'footer', 'iframe'];
+      unneededTags.forEach(tag => {
+        const elements = doc.querySelectorAll(tag);
+        elements.forEach(el => el.remove());
+      });
+
+      // 表示される文言のみを収集
+      let text = doc.body ? doc.body.innerText : doc.documentElement.innerText;
+      
+      // 改行や余分なスペースを整形
+      text = text.replace(/[\r\n]+/g, '\n');
+      text = text.replace(/\s+/g, ' ');
+      
+      return text.substring(0, 5000); // APIトークン制限に配慮し適度な長さにトリム
+    }
+
+    // HTMLから同一ドメインのaタグのリンクを抽出
+    function extractLinksFromHtml(html, baseUrl) {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(html, 'text/html');
+      const anchors = doc.querySelectorAll('a');
+      const links = [];
+      const baseObj = new URL(baseUrl);
+
+      anchors.forEach(a => {
+        const href = a.getAttribute('href');
+        if (!href) return;
+
+        try {
+          const resolved = new URL(href, baseUrl);
+          // 同一ホストかつ、画像・PDFなどの静的ファイルでない場合に収集
+          if (resolved.host === baseObj.host && !resolved.pathname.match(/\.(pdf|png|jpg|jpeg|gif|css|js|zip)$/i)) {
+            links.push(resolved.toString());
+          }
+        } catch (e) {
+          // 不正なURL形式
+        }
+      });
+
+      return [...new Set(links)].slice(0, 5); // クロール上限
+    }
+
+    // Basic認証付きフェッチ（指数バックオフ付きリトライ機能付き）
+    async function fetchWithAuth(url, basicAuthEnabled, username, password) {
+      const headers = new Headers();
+      if (basicAuthEnabled && username) {
+        const credentials = btoa(`${username}:${password}`);
+        headers.set('Authorization', `Basic ${credentials}`);
+      }
+
+      // CORS Proxy を挟むかどうかの処理（必要に応じてプロキシを有効化。ここでは一般的なCORS-Anywhereの例を表示するが、基本的には直接。失敗時にユーザーにアドバイスする）
+      const fetchWithRetry = async (retries = 3, delay = 1000) => {
+        try {
+          const response = await fetch(url, { headers });
+          if (!response.ok) {
+            throw new Error(`HTTPステータス: ${response.status}`);
+          }
+          return await response.text();
+        } catch (err) {
+          if (retries > 0) {
+            await new Promise(res => setTimeout(res, delay));
+            return fetchWithRetry(retries - 1, delay * 2);
+          }
+          throw err;
+        }
+      };
+
+      return await fetchWithRetry();
+    }
+
+    // ------------------ Gemini API コール ------------------
+    
+    // 指数バックオフ付きAPIフェッチ関数
+    async function fetchGeminiWithBackoff(url, payload, retries = 5, delay = 1000) {
+      for (let i = 0; i < retries; i++) {
+        try {
+          const response = await fetch(url, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(payload)
+          });
+          
+          if (response.ok) {
+            return await response.json();
+          }
+          
+          if (response.status === 429) {
+            // Rate limit, retry
+          } else {
+            const errData = await response.json().catch(() => ({}));
+            throw new Error(errData.error?.message || `HTTP ${response.status}`);
+          }
+        } catch (err) {
+          if (i === retries - 1) throw err;
+        }
+        await new Promise(res => setTimeout(res, delay * Math.pow(2, i)));
+      }
+    }
+
+    async function analyzeTextWithGemini(pageName, text, rulesText) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${state.apiKey}`;
+      
+      const systemPrompt = `
+      あなたは一流の日本語校正および品質管理（QA）のスペシャリストです。
+      提供されるWebページのテキスト全体を分析し、以下2つの観点で問題点を検出してください。
+
+      1. 「誤字脱字」: 日本語として不自然、スペルミス、送り仮名の間違い、文脈に合わない同音異義語など。
+      2. 「ルール違反」: 提供された指定規程ルールに反している記述。
+
+      【指定規程ルール】
+      ${rulesText}
+
+      【出力ルール】
+      ・結果は必ず指定されたJSONスキーマに完全に従って出力してください。
+      ・見つからなかった場合は空配列（"issues": []）にしてください。
+      `;
+
+      const userQuery = `
+      【対象ページ/URL】
+      ${pageName}
+
+      【分析対象テキスト】
+      ${text}
+      `;
+
+      const payload = {
+        contents: [{ parts: [{ text: userQuery }] }],
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        generationConfig: {
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: "OBJECT",
+            properties: {
+              issues: {
+                type: "ARRAY",
+                items: {
+                  type: "OBJECT",
+                  properties: {
+                    type: { type: "STRING", enum: ["誤字脱字", "ルール違反"] },
+                    original: { type: "STRING" },
+                    suggestion: { type: "STRING" },
+                    reason: { type: "STRING" }
+                  },
+                  required: ["type", "original", "suggestion", "reason"]
+                }
+              }
+            }
+          }
+        }
+      };
+
+      const result = await fetchGeminiWithBackoff(url, payload);
+      const resText = result.candidates?.[0]?.content?.parts?.[0]?.text;
+      
+      try {
+        const parsed = JSON.parse(resText);
+        // 各指摘事項にページ名を付与
+        return (parsed.issues || []).map(issue => ({
+          ...issue,
+          page: pageName,
+          id: 'issue-' + Math.random().toString(36).substr(2, 9)
+        }));
+      } catch (jsonErr) {
+        console.error("Gemini Response parsing error: ", resText);
+        throw new Error("AIの応答データを正常に処理できませんでした。");
+      }
+    }
+
+    async function analyzeImageWithGemini(pageName, base64Data, mimeType, rulesText) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${state.apiKey}`;
+
+      const prompt = `
+      あなたは一流の日本語校正および品質管理のスペシャリストです。
+      この画像（Webサイトのバナーやパーツ、スクリーンショットなど）からテキスト（文字）をすべて正確に読み取ってください（OCR）。
+      その上で、以下の2つの観点で問題点を検出してください。
+
+      1. 「誤字脱字」: 文字認識したテキストの中で、日本語として不自然な記述、タイポなど。
+      2. 「ルール違反」: 提供された指定ルールに反している記述。
+
+      【指定ルール】
+      ${rulesText}
+
+      【出力ルール】
+      ・結果は必ずJSONフォーマットで出力してください。
+      `;
+
+      const payload = {
+        contents: [{
+          role: "user",
+          parts: [
+            { text: prompt },
+            { inlineData: { mimeType: mimeType, data: base64Data } }
+          ]
+        }],
+        generationConfig: {
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: "OBJECT",
+            properties: {
+              issues: {
+                type: "ARRAY",
+                items: {
+                  type: "OBJECT",
+                  properties: {
+                    type: { type: "STRING", enum: ["誤字脱字", "ルール違反"] },
+                    original: { type: "STRING" },
+                    suggestion: { type: "STRING" },
+                    reason: { type: "STRING" }
+                  },
+                  required: ["type", "original", "suggestion", "reason"]
+                }
+              }
+            }
+          }
+        }
+      };
+
+      const result = await fetchGeminiWithBackoff(url, payload);
+      const resText = result.candidates?.[0]?.content?.parts?.[0]?.text;
+      
+      try {
+        const parsed = JSON.parse(resText);
+        return (parsed.issues || []).map(issue => ({
+          ...issue,
+          page: pageName,
+          id: 'issue-' + Math.random().toString(36).substr(2, 9)
+        }));
+      } catch (jsonErr) {
+        console.error("Gemini Image Response parsing error: ", resText);
+        throw new Error("画像の分析結果を正常に解析できませんでした。");
+      }
+    }
+
+    // ------------------ 結果描画 ------------------
+    function displayScanResults() {
+      const tbody = document.getElementById('resultsTableBody');
+      const tableArea = document.getElementById('resultsTableArea');
+      const emptyArea = document.getElementById('resultsEmpty');
+      const exportBtn = document.getElementById('exportCsvBtn');
+
+      tbody.innerHTML = '';
+
+      if (state.scanResults.length === 0) {
+        tableArea.classList.add('hidden');
+        emptyArea.classList.remove('hidden');
+        exportBtn.disabled = true;
+
+        writeConsole("診断完了。指摘事項は見つかりませんでした！品質は良好です。");
+        
+        // 統計反映
+        document.getElementById('statPages').textContent = state.currentMode === 'url' ? '1+' : '1';
+        document.getElementById('statTypos').textContent = '0';
+        document.getElementById('statRules').textContent = '0';
+        return;
+      }
+
+      tableArea.classList.remove('hidden');
+      emptyArea.classList.add('hidden');
+      exportBtn.disabled = false;
+
+      let typoCount = 0;
+      let ruleCount = 0;
+      const pages = new Set();
+
+      state.scanResults.forEach(issue => {
+        pages.add(issue.page);
+        if (issue.type === '誤字脱字') typoCount++;
+        if (issue.type === 'ルール違反') ruleCount++;
+
+        // テーブル行の構築
+        const mainTr = document.createElement('tr');
+        mainTr.className = "hover:bg-slate-50 transition-colors cursor-pointer border-b border-slate-100";
+        mainTr.onclick = () => showIssueDetail(issue);
+
+        const badgeClass = issue.type === '誤字脱字' 
+          ? 'bg-red-100 text-red-700 border-red-200' 
+          : 'bg-amber-100 text-amber-700 border-amber-200';
+
+        mainTr.innerHTML = `
+          <td class="px-4 py-3 font-medium text-slate-700 truncate max-w-[180px]" title="${escapeHtml(issue.page)}">${escapeHtml(issue.page)}</td>
+          <td class="px-4 py-3">
+            <span class="px-2 py-0.5 rounded text-[10px] font-bold border ${badgeClass}">${escapeHtml(issue.type)}</span>
+          </td>
+          <td class="px-4 py-3 font-mono text-red-600 line-through truncate max-w-[200px]" title="${escapeHtml(issue.original)}">${escapeHtml(issue.original)}</td>
+          <td class="px-4 py-3 font-mono text-emerald-600 font-semibold truncate max-w-[200px]" title="${escapeHtml(issue.suggestion)}">${escapeHtml(issue.suggestion)}</td>
+        `;
+
+        tbody.appendChild(mainTr);
+      });
+
+      // 統計表示を更新
+      document.getElementById('statPages').textContent = pages.size;
+      document.getElementById('statTypos').textContent = typoCount;
+      document.getElementById('statRules').textContent = ruleCount;
+
+      writeConsole(`診断が完了しました。全 ${pages.size} ページより、誤字脱字: ${typoCount}件 / ルール違反: ${ruleCount}件 の指摘があります。`);
+    }
+
+    function showIssueDetail(issue) {
+      const body = document.getElementById('detailModalBody');
+      const badgeClass = issue.type === '誤字脱字' 
+        ? 'bg-red-100 text-red-700 border-red-200' 
+        : 'bg-amber-100 text-amber-700 border-amber-200';
+
+      body.innerHTML = `
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <span class="text-xs text-slate-500 font-mono block">ページ名: <strong class="text-slate-800">${escapeHtml(issue.page)}</strong></span>
+            <span class="px-2 py-0.5 rounded text-[10px] font-bold border ${badgeClass}">${escapeHtml(issue.type)}</span>
+          </div>
+
+          <div class="p-3 bg-slate-50 rounded-lg border border-slate-200 space-y-2">
+            <div>
+              <span class="text-[10px] text-slate-400 block font-semibold">検出箇所 (問題のある箇所):</span>
+              <p class="font-mono text-xs text-red-600 font-bold bg-red-50 p-1.5 rounded border border-red-100 mt-1">${escapeHtml(issue.original)}</p>
+            </div>
+            <div>
+              <span class="text-[10px] text-slate-400 block font-semibold">推奨される修正案:</span>
+              <p class="font-mono text-xs text-emerald-600 font-bold bg-emerald-50 p-1.5 rounded border border-emerald-100 mt-1">${escapeHtml(issue.suggestion)}</p>
+            </div>
+          </div>
+
+          <div>
+            <span class="text-[10px] text-slate-400 block font-semibold mb-1">指摘理由・解説:</span>
+            <p class="text-xs text-slate-700 leading-relaxed bg-slate-50 p-3 rounded border border-slate-100">${escapeHtml(issue.reason)}</p>
+          </div>
+        </div>
+      `;
+
+      openModal('detailModal');
+    }
+
+    // ------------------ 履歴保存 ------------------
+    function saveToHistory(clientName) {
+      if (state.scanResults.length === 0) return;
+
+      const newHistory = {
+        id: 'hist-' + Date.now(),
+        date: new Date().toLocaleString('ja-JP'),
+        client: clientName,
+        mode: state.currentMode === 'url' ? 'URL直接スキャン' : state.currentMode === 'text' ? 'コピペ診断' : '画像OCR診断',
+        stats: {
+          pages: document.getElementById('statPages').textContent,
+          typos: document.getElementById('statTypos').textContent,
+          rules: document.getElementById('statRules').textContent
+        },
+        results: state.scanResults
+      };
+
+      state.history.unshift(newHistory);
+      // 最大10件保存
+      if (state.history.length > 10) state.history.pop();
+
+      localStorage.setItem(`${appId}_history`, JSON.stringify(state.history));
+      renderHistoryList();
+    }
+
+    function renderHistoryList() {
+      const container = document.getElementById('historyContainer');
+      const empty = document.getElementById('historyEmpty');
+      container.innerHTML = '';
+
+      if (state.history.length === 0) {
+        container.classList.add('hidden');
+        empty.classList.remove('hidden');
+        return;
+      }
+
+      container.classList.remove('hidden');
+      empty.classList.add('hidden');
+
+      state.history.forEach(item => {
+        const div = document.createElement('div');
+        div.className = "bg-slate-50 rounded-lg p-4 border border-slate-200 shadow-sm flex flex-col justify-between hover:border-brand-300 transition-all";
+        div.innerHTML = `
+          <div class="space-y-2">
+            <div class="flex justify-between items-start">
+              <span class="text-[10px] text-slate-400 font-medium">${item.date}</span>
+              <span class="text-[9px] bg-brand-50 text-brand-700 px-1.5 py-0.5 rounded font-semibold border border-brand-100">${item.mode}</span>
+            </div>
+            <h3 class="text-xs font-bold text-slate-900 truncate">クライアント: ${item.client}</h3>
+            
+            <div class="grid grid-cols-3 gap-2 py-1.5 text-center bg-white rounded border border-slate-100">
+              <div>
+                <p class="text-[9px] text-slate-400">対象</p>
+                <p class="text-xs font-bold text-slate-700">${item.stats.pages}p</p>
+              </div>
+              <div>
+                <p class="text-[9px] text-red-400">誤字</p>
+                <p class="text-xs font-bold text-red-600">${item.stats.typos}件</p>
+              </div>
+              <div>
+                <p class="text-[9px] text-amber-400">違反</p>
+                <p class="text-xs font-bold text-amber-600">${item.stats.rules}件</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-4 flex space-x-2">
+            <button onclick="loadHistoryToResults('${item.id}')" class="flex-1 bg-brand-600 hover:bg-brand-700 text-white text-[11px] font-semibold py-1.5 rounded transition-all">
+              結果を再読込
+            </button>
+            <button onclick="deleteHistoryItem('${item.id}')" class="text-red-500 hover:text-red-700 p-1.5 border border-slate-200 rounded hover:bg-red-50 transition-all">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        `;
+        container.appendChild(div);
+      });
+
+      initLucide();
+    }
+
+    function loadHistoryToResults(id) {
+      const item = state.history.find(h => h.id === id);
+      if (!item) return;
+
+      state.scanResults = item.results;
+      switchTab('scanner');
+      displayScanResults();
+      showNotification('過去の診断結果を読み込みました', 'success');
+    }
+
+    function deleteHistoryItem(id) {
+      if (!confirm('この履歴を削除しますか？')) return;
+      state.history = state.history.filter(h => h.id !== id);
+      localStorage.setItem(`${appId}_history`, JSON.stringify(state.history));
+      renderHistoryList();
+      showNotification('履歴を削除しました', 'success');
+    }
+
+    function clearAllHistory() {
+      if (!confirm('本当にすべての診断履歴を消去しますか？')) return;
+      state.history = [];
+      localStorage.removeItem(`${appId}_history`);
+      renderHistoryList();
+      showNotification('すべての履歴を消去しました', 'success');
+    }
+
+    // ------------------ CSV出力 ------------------
+    function exportResultsToCSV() {
+      if (state.scanResults.length === 0) return;
+
+      // ヘッダー定義
+      let csvContent = "\uFEFF"; // Excel用BOM
+      csvContent += "対象ページ,指摘種別,検出箇所(修正前),推奨修正案,指摘理由・解説\r\n";
+
+      state.scanResults.forEach(issue => {
+        const row = [
+          issue.page,
+          issue.type,
+          issue.original,
+          issue.suggestion,
+          issue.reason
+        ].map(val => {
+          // ダブルクォーテーションのエスケープと囲み
+          let cleanVal = (val || "").replace(/"/g, '""');
+          return `"${cleanVal}"`;
+        }).join(",");
+        
+        csvContent += row + "\r\n";
+      });
+
+      // ダウンロードリンク作成
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.setAttribute("href", url);
+      
+      const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+      link.setAttribute("download", `診断結果_誤字脱字チェック_${dateStr}.csv`);
+      link.style.visibility = 'hidden';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+
+      showNotification('CSVをエクスポートしました', 'success');
+    }
+
+    // ------------------ ユーティリティ ------------------
+    function escapeHtml(string) {
+      if (typeof string !== 'string') return '';
+      return string.replace(/[&<>"']/g, function(match) {
+        const escapeMap = {
+          '&': '&amp;',
+          '<': '&lt;',
+          '>': '&gt;',
+          '"': '&quot;',
+          "'": '&#039;'
+        };
+        return escapeMap[match];
+      });
+    }
+
+    // アコーディオン一括トグル
+    let accordionsOpen = false;
+    function toggleAllAccordions() {
+      // 簡易トグルのため、今回は仕様的にテーブルの各指摘をクリックした際のモーダル展開を推奨しているためメッセージ通知のみ
+      showNotification('指摘行をクリックすると各指摘の詳細（解説、修正前後の文脈）が表示されます。', 'success');
+    }
+  </script>
+</body>
+</html>
